@@ -64,6 +64,10 @@ void LoadIni() {
                                           gIniPath.c_str()) != 0);
     gStartup = (GetPrivateProfileIntW(L"VU", L"Startup", 0,
                                       gIniPath.c_str()) != 0);
+    wchar_t src[2048] = {};
+    GetPrivateProfileStringW(L"VU", L"AudioSource", L"", src, 2048,
+                             gIniPath.c_str());
+    gAudioSource = src;
     int sc = GetPrivateProfileIntW(L"VU", L"Scale", 100, gIniPath.c_str());
     if (sc >= 25 && sc <= 400) { gIniWindow.hasScale = true; gIniWindow.scale = sc; }
 }
@@ -93,6 +97,8 @@ void SaveIni() {
     wr(L"Topmost", gTopmost ? 1 : 0);
     wr(L"HideOnHover", gHideOnHover ? 1 : 0);
     wr(L"Startup", gStartup ? 1 : 0);
+    WritePrivateProfileStringW(L"VU", L"AudioSource", gAudioSource.c_str(),
+                               gIniPath.c_str());
 }
 
 // ---------------------------------------------------------------------------

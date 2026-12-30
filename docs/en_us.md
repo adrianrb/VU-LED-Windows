@@ -13,7 +13,7 @@
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white">
   <img alt="Win32" src="https://img.shields.io/badge/API-Win32%20%2B%20GDI%20%2B%20WASAPI-4B5563">
   <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-2EA043">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.8.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.9.0-blue">
   <a href="https://github.com/adrianrb/VU-LED-Windows/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/adrianrb/VU-LED-Windows?label=release&color=2EA043"></a>
 </p>
 
@@ -51,8 +51,9 @@ installer and no external libraries.
 
 ## Features
 
-- **Default output capture** with WASAPI loopback (what the computer is
-  playing), instead of microphone/input.
+- **Selectable audio source**: "Default output" (loopback of the default
+  playback device, factory default) or any active Windows output/input
+  (loopback of another output or microphone/input).
 - **26 LEDs per channel**, **−60 dB to 0 dB** scale, instant attack and smooth
   decay (classic VU style).
 - **Peak hold**: the LED at the peak position stays lit for ~0.7 s and then
@@ -126,6 +127,7 @@ Open via **right-click → Options...**.
 
 | Control | Description |
 | --- | --- |
+| **Audio source** | Combobox with "Default output" (default) and all active Windows output (loopback) and input endpoints. Changing it resets the capture driver and restarts it on the chosen source. |
 | **Show title bar** | Toggles the system frame and the taskbar button. Disabled while background transparency is active (the two modes do not coexist). |
 | **Switch to Vertical/Horizontal** | Flips the layout and swaps width ↔ height to preserve the meter area. |
 | **Show peak** | Turns the peak-hold LED on/off. |
@@ -168,6 +170,7 @@ Trans=0
 Topmost=1
 HideOnHover=0
 Startup=0
+AudioSource=
 Scale=100
 ```
 
@@ -184,6 +187,7 @@ Scale=100
 | `Topmost` | `0` / `1` | Always on top. |
 | `HideOnHover` | `0` / `1` | Hide on mouse hover (200 ms fade). |
 | `Startup` | `0` / `1` | Start with Windows. |
+| `AudioSource` | Endpoint ID | Source chosen in "Audio source" (empty = system default output). |
 | `Scale` | `25`..`400` | Scale chosen in the Size menu. |
 
 `W`/`H` take priority over `Scale` when loading (resizing already results in the
@@ -279,11 +283,16 @@ Also part of the repository:
 
 ## Technical details
 
-- **Capture:** `IMMDeviceEnumerator` → default render device →
-  `IAudioClient` in shared mode with `AUDCLNT_STREAMFLAGS_LOOPBACK` →
-  `IAudioCaptureClient`. 32-bit float and 16-bit PCM formats are supported;
-  with more than two channels, the first two are used. For mono files, the
-  same level feeds L and R.
+- **Capture:** `IMMDeviceEnumerator` lists active render and capture endpoints;
+  the chosen source is opened via `GetDevice` (or the default render device via
+  `GetDefaultAudioEndpoint` when the selection is "Default output"/empty).
+  Render endpoints use `AUDCLNT_STREAMFLAGS_LOOPBACK` (what the output is
+  playing); capture endpoints are opened without loopback. `IAudioClient` in
+  shared mode → `IAudioCaptureClient`. 32-bit float and 16-bit PCM formats are
+  supported; with more than two channels, the first two are used. For mono
+  files, the same level feeds L and R. Changing the source in Options calls
+  `Shutdown()` + `Init()` immediately; if the saved endpoint disappears,
+  capture falls back to the default output.
 - **Refresh rate:** 10 ms `SetTimer`. In practice the Windows scheduler delivers
   close to 15.6 ms with default granularity — enough for the visual response.
 - **Scale and decay:** the buffer peak is converted to dB and mapped linearly
@@ -349,7 +358,7 @@ This is the **Hide on mouse hover** option. Uncheck it in the Options window
 
 ## Versioning
 
-The current version is **1.8.0**. The project uses simple semantic versioning:
+The current version is **1.9.0**. The project uses simple semantic versioning:
 
 - `Z` (patch): fixes and changes that change the binary.
 - `Y` (minor): new behaviors, such as menu items or features.

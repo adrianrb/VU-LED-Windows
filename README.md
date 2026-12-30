@@ -17,7 +17,7 @@
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white">
   <img alt="Win32" src="https://img.shields.io/badge/API-Win32%20%2B%20GDI%20%2B%20WASAPI-4B5563">
   <img alt="Sem dependências" src="https://img.shields.io/badge/depend%C3%AAncias-nenhuma-2EA043">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.8.0-blue">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.9.0-blue">
   <a href="https://github.com/adrianrb/VU-LED-Windows/releases/latest"><img alt="Última release" src="https://img.shields.io/github/v/release/adrianrb/VU-LED-Windows?label=release&color=2EA043"></a>
 </p>
 
@@ -55,8 +55,9 @@ sem instalador e sem bibliotecas externas.
 
 ## Recursos
 
-- **Captura da saída padrão** com WASAPI loopback (o que o computador está
-  tocando), em vez de microfone/entrada.
+- **Fonte do áudio selecionável**: "Saída padrão" (loopback do dispositivo de
+  saída padrão, padrão de fábrica) ou qualquer saída/entrada ativa do Windows
+  (loopback de outra saída ou microfone/entrada).
 - **26 LEDs por canal**, escala de **−60 dB a 0 dB**, ataque instantâneo e
   decaimento suave (estilo VU clássico).
 - **Pico com hold**: o LED da posição do pico fica aceso por ~0,7 s e depois
@@ -129,6 +130,7 @@ Acesse por **clique direito → Opções...**.
 
 | Controle | Descrição |
 | --- | --- |
+| **Fonte do áudio** | Combobox com "Saída padrão" (padrão) e todos os endpoints ativos de saída (loopback) e entrada do Windows. Ao mudar, o driver de captura é resetado e reiniciado na fonte escolhida. |
 | **Exibir barra de título** | Alterna a moldura do sistema e o botão na barra de tarefas. Fica desabilitado enquanto houver transparência (os dois modos não coexistem). |
 | **Alternar para Vertical/Horizontal** | Inverte o layout e troca largura ↔ altura para preservar a área do medidor. |
 | **Exibir pico** | Liga/desliga o LED de pico com hold. |
@@ -171,6 +173,7 @@ Trans=0
 Topmost=1
 HideOnHover=0
 Startup=0
+AudioSource=
 Scale=100
 ```
 
@@ -187,6 +190,7 @@ Scale=100
 | `Topmost` | `0` / `1` | Sempre visível. |
 | `HideOnHover` | `0` / `1` | Esconder ao passar o mouse (fade de 200 ms). |
 | `Startup` | `0` / `1` | Iniciar com o Windows. |
+| `AudioSource` | ID do endpoint | Fonte escolhida em "Fonte do áudio" (vazio = saída padrão do sistema). |
 | `Scale` | `25`..`400` | Escala escolhida no menu Tamanho. |
 
 `W`/`H` têm prioridade sobre `Scale` no carregamento (o redimensionamento já
@@ -282,11 +286,16 @@ Também fazem parte do repositório:
 
 ## Detalhes técnicos
 
-- **Captura:** `IMMDeviceEnumerator` → dispositivo de render padrão →
-  `IAudioClient` em modo compartilhado com `AUDCLNT_STREAMFLAGS_LOOPBACK` →
-  `IAudioCaptureClient`. Formatos float de 32 bits e PCM de 16 bits são
-  suportados; com mais de dois canais, são usados os dois primeiros. Em arquivo
-  mono, o mesmo nível alimenta L e R.
+- **Captura:** `IMMDeviceEnumerator` lista os endpoints ativos de render e
+  captura; a fonte escolhida é aberta via `GetDevice` (ou o render padrão via
+  `GetDefaultAudioEndpoint` quando a seleção é "Saída padrão"/vazia). Endpoints
+  de render usam `AUDCLNT_STREAMFLAGS_LOOPBACK` (o que a saída está tocando);
+  endpoints de entrada são abertos sem loopback. `IAudioClient` em modo
+  compartilhado → `IAudioCaptureClient`. Formatos float de 32 bits e PCM de
+  16 bits são suportados; com mais de dois canais, são usados os dois
+  primeiros. Em arquivo mono, o mesmo nível alimenta L e R. Trocar a fonte
+  nas Opções chama `Shutdown()` + `Init()` na hora; se o endpoint salvo sumir,
+  a captura volta para a saída padrão.
 - **Taxa de atualização:** `SetTimer` de 10 ms. Na prática o scheduler do
   Windows entrega perto de 15,6 ms com a granularidade padrão — suficiente para
   a resposta visual.
@@ -353,7 +362,7 @@ coloque `HideOnHover=0` no `VULed.ini`).
 
 ## Versionamento
 
-A versão atual é **1.8.0**. O projeto usa versionamento semântico simples:
+A versão atual é **1.9.0**. O projeto usa versionamento semântico simples:
 
 - `Z` (patch): correções e alterações que mudam o binário.
 - `Y` (minor): novos comportamentos, como itens de menu ou recursos.

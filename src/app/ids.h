@@ -28,7 +28,8 @@ enum {
     IDM_ABOUT,
     IDM_EXIT,
     IDM_SIZE = 110,            // ..IDM_SIZE+8 (9 escalas)
-    IDC_CHK_TITLE = 200,
+    IDC_CMB_AUDIO = 200,
+    IDC_CHK_TITLE,
     IDC_CHK_VERT,
     IDC_CHK_PEAK,
     IDC_CHK_TOPMOST,
@@ -51,4 +52,4 @@ enum {
 // ---------------------------------------------------------------------------
 inline const wchar_t* const MAIN_CLASS = L"VULedMeter";
 inline const wchar_t* const OPT_CLASS  = L"VUOptions";
-inline constexpr int OPT_CW = 470, OPT_CH = 318;
+inline constexpr int OPT_CW = 470, OPT_CH = 368;

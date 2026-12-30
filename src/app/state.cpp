@@ -13,6 +13,7 @@ int      gBgTrans  = 0;
 bool     gTopmost  = true;
 bool     gHideOnHover = false;
 bool     gStartup  = false;
+std::wstring gAudioSource;          // vazio = "Saída padrão"
 int      gWinAlpha = 255;
 
 HWND gMain = nullptr, gOpts = nullptr;

@@ -26,7 +26,8 @@ includes usam sempre o caminho a partir de `src/` (o build passa `-I src`):
 - `src/app/version.h` — versão exibida no `Sobre...` (`APP_VERSION`)
 - `src/app/config.{h,cpp}` — `VULed.ini` (load/save) e "Iniciar com o Windows"
   (`HKCU\...\Run`)
-- `src/audio/capture.{h,cpp}` — captura WASAPI loopback (`struct AudioCapture`)
+- `src/audio/capture.{h,cpp}` — captura WASAPI (`struct AudioCapture`),
+  enumeração de fontes (`EnumAudioSources`): render usa loopback, captura não
 - `src/gfx/render.{h,cpp}` — desenho dos LEDs/rótulos/LED do pico e o modo
   camada (DIB 32bpp + `UpdateLayeredWindow`)
 - `src/ui/main_window.{h,cpp}` — `WndProc` principal: timer de captura,
@@ -224,6 +225,12 @@ verificação é compilar e rodar o `.exe` no Windows.
   ficam opacos. Implementado com `UpdateLayeredWindow` sobre um DIB 32bpp
   (premultiplied) — quando `Trans > 0` a janela fica sem moldura (ver
   armadilhas). Com `Trans = 0` o caminho é o GDI normal com double buffering.
+- **Fonte do áudio** (`gAudioSource`, chave `AudioSource`, padrão vazio =
+  "Saída padrão"): combobox no topo da janela Opções, populado por
+  `EnumAudioSources()` ("Saída padrão" + endpoints ativos de render e captura).
+  `AudioCapture::Init` usa `GetDevice(gAudioSource)` (ou o render padrão) e
+  decide loopback pelo `IMMEndpoint::GetDataFlow`; ao mudar a seleção chama
+  `gAudio.Init()` (que já faz `Shutdown`) para resetar o cliente.
 - **Sempre visível** (`gTopmost`, chave `Topmost`, padrão **1**): checkbox na
   janela Opções; `ApplyTopmost()` faz
   `SetWindowPos(HWND_TOPMOST/HWND_NOTOPMOST)` e é reaplicado no start (depois do
@@ -255,7 +262,7 @@ verificação é compilar e rodar o `.exe` no Windows.
   tudo que a janela Opções expõe + o menu Tamanho — `X,Y,W,H`, `Color`
   (COLORREF decimal), `Style` (`H`/`V`), `Title` (0/1), `Peak` (0/1),
   `Scheme` (0/1), `Trans` (0..100), `Topmost` (0/1), `HideOnHover` (0/1),
-  `Startup` (0/1) e
+  `Startup` (0/1), `AudioSource` (ID do endpoint) e
   `Scale` (25..400). Além do botão `Salvar`,
   o estado é gravado **automaticamente** em `WM_DESTROY` (sair), em
   `ToggleTitle`, ao soltar o slider de transparência (`TB_ENDTRACK`) e ao

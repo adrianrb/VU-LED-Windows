@@ -3,4 +3,4 @@
 #pragma once
 #include <windows.h>
 
-inline constexpr const wchar_t* APP_VERSION = L"1.8.0";
+inline constexpr const wchar_t* APP_VERSION = L"1.9.0";

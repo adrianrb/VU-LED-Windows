@@ -6,6 +6,7 @@
 #include <cwchar>
 
 #include "app/config.h"
+#include "audio/capture.h"
 #include "app/ids.h"
 #include "app/state.h"
 #include "gfx/render.h"
@@ -16,6 +17,7 @@ static LRESULT CALLBACK OptionsProc(HWND, UINT, WPARAM, LPARAM);
 static HINSTANCE gInst = nullptr;      // hInstance do módulo (registrado no start)
 static HBRUSH   gSwatchBrush = nullptr;
 static COLORREF gCustom[16] = {};
+static std::vector<AudioSourceInfo> gSources;
 
 // ---------------------------------------------------------------------------
 // Helpers do slider: o trackbar vertical tem o mínimo no topo; a transparência
@@ -72,6 +74,19 @@ void SyncOptions() {
     SetWindowTextW(GetDlgItem(gOpts, IDC_LBL_TRANS), b);
 }
 
+static void PopulateSources(HWND h) {
+    HWND cb = GetDlgItem(h, IDC_CMB_AUDIO);
+    if (!cb) return;
+    SendMessageW(cb, CB_RESETCONTENT, 0, 0);
+    gSources = EnumAudioSources();
+    int sel = 0;
+    for (int i = 0; i < (int)gSources.size(); ++i) {
+        SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)gSources[i].name.c_str());
+        if (gSources[i].id == gAudioSource) sel = i;
+    }
+    SendMessageW(cb, CB_SETCURSEL, sel, 0);
+}
+
 static void CreateOptionsControls(HWND h) {
     HINSTANCE hInst = (HINSTANCE)GetWindowLongPtrW(h, GWLP_HINSTANCE);
     HFONT f = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
@@ -83,33 +98,39 @@ static void CreateOptionsControls(HWND h) {
         SendMessageW(c, WM_SETFONT, (WPARAM)f, TRUE);
         return c;
     };
+    mk(L"STATIC", L"Fonte do áudio:", SS_LEFT,
+       12, 12, 320, 16, 0);
+    mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL,
+       12, 30, 326, 200, IDC_CMB_AUDIO);
+    PopulateSources(h);
+
     mk(L"BUTTON", L"Exibir barra de título", BS_AUTOCHECKBOX,
-       12, 14, 320, 18, IDC_CHK_TITLE);
+       12, 64, 320, 18, IDC_CHK_TITLE);
     mk(L"BUTTON", L"Alternar para Vertical", BS_AUTOCHECKBOX,
-       12, 40, 320, 18, IDC_CHK_VERT);
+       12, 90, 320, 18, IDC_CHK_VERT);
     mk(L"BUTTON", L"Exibir pico", BS_AUTOCHECKBOX,
-       12, 66, 320, 18, IDC_CHK_PEAK);
+       12, 116, 320, 18, IDC_CHK_PEAK);
     mk(L"BUTTON", L"Sempre visível", BS_AUTOCHECKBOX,
-       12, 92, 320, 18, IDC_CHK_TOPMOST);
+       12, 142, 320, 18, IDC_CHK_TOPMOST);
     mk(L"BUTTON", L"Esconder ao passar o mouse", BS_AUTOCHECKBOX,
-       12, 118, 320, 18, IDC_CHK_HIDEHOVER);
+       12, 168, 320, 18, IDC_CHK_HIDEHOVER);
     mk(L"BUTTON", L"Iniciar com o Windows", BS_AUTOCHECKBOX,
-       12, 144, 320, 18, IDC_CHK_STARTUP);
+       12, 194, 320, 18, IDC_CHK_STARTUP);
     mk(L"STATIC", L"Esquema de cores:", SS_LEFT,
-       12, 174, 180, 16, 0);
+       12, 224, 180, 16, 0);
     mk(L"BUTTON", L"Simples (atual)", BS_AUTORADIOBUTTON | WS_GROUP,
-       24, 192, 300, 18, IDC_RAD_SIMPLE);
+       24, 242, 300, 18, IDC_RAD_SIMPLE);
     mk(L"BUTTON", L"Verde (0) | Amarelo (70%) | Vermelho (85%)",
        BS_AUTORADIOBUTTON,
-       24, 212, 310, 18, IDC_RAD_SCHEME);
+       24, 262, 310, 18, IDC_RAD_SCHEME);
     mk(L"BUTTON", L"Escolher cor do LED...", BS_PUSHBUTTON,
-       12, 242, 170, 26, IDC_BTN_COLOR);
+       12, 292, 170, 26, IDC_BTN_COLOR);
     mk(L"STATIC", L"", WS_BORDER | SS_NOTIFY,
-       192, 242, 56, 26, IDC_SWATCH);
+       192, 292, 56, 26, IDC_SWATCH);
     mk(L"BUTTON", L"Salvar", BS_PUSHBUTTON,
-       12, 280, 90, 26, IDC_BTN_SAVE);
+       12, 330, 90, 26, IDC_BTN_SAVE);
     mk(L"BUTTON", L"Fechar", BS_PUSHBUTTON,
-       112, 280, 90, 26, IDC_BTN_CLOSE);
+       112, 330, 90, 26, IDC_BTN_CLOSE);
 
     // Transparência do fundo: slider vertical 0..100 (incremento 1).
     // O valor é invertido (0% embaixo), então as dicas acompanham o eixo.
@@ -164,6 +185,7 @@ void ShowOptions() {
                                 nullptr, nullptr, gInst, nullptr);
         if (!gOpts) return;
     }
+    PopulateSources(gOpts);
     SyncOptions();
 
     // Posiciona junto à janela do VU, centralizada, dentro da área de trabalho.
@@ -194,6 +216,18 @@ static LRESULT CALLBACK OptionsProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
         return 0;
 
     case WM_COMMAND:
+        if (LOWORD(wParam) == IDC_CMB_AUDIO &&
+            HIWORD(wParam) == CBN_SELCHANGE) {
+            HWND cb = GetDlgItem(h, IDC_CMB_AUDIO);
+            int idx = (int)SendMessageW(cb, CB_GETCURSEL, 0, 0);
+            if (idx >= 0 && idx < (int)gSources.size()) {
+                gAudioSource = gSources[idx].id;
+                gAudio.retryAccum = 0.0;
+                gAudio.Init();          // reset do driver p/ a nova fonte
+                RequestRepaint();
+            }
+            return 0;
+        }
         if (HIWORD(wParam) == BN_CLICKED) {
             switch (LOWORD(wParam)) {
             case IDC_CHK_TITLE: ToggleTitle(gMain); break;
