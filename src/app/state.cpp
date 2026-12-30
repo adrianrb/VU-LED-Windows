@@ -11,6 +11,8 @@ bool     gShowPeak = false;
 int      gScheme   = 0;
 int      gBgTrans  = 0;
 bool     gTopmost  = true;
+bool     gHideOnHover = false;
 bool     gStartup  = false;
+int      gWinAlpha = 255;
 
 HWND gMain = nullptr, gOpts = nullptr;

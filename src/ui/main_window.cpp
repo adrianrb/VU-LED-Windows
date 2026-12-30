@@ -27,6 +27,12 @@ static RECT  gDragRect = {};
 static int   gLastLitL = -1, gLastLitR = -1;  // suprime repaint quando ocioso
 static bool  gPeakWasVisible = false;         // p/ apagar o LED do pico no fim
 
+// Fade de "Esconder ao passar o mouse": transparência total em 200 ms.
+static const DWORD FADE_MS = 200;
+static bool  gHoverInside = false;            // cursor dentro da janela
+static int   gFadeFrom = 255, gFadeTo = 255;
+static DWORD gFadeStart = 0;
+
 // ---------------------------------------------------------------------------
 // Ações
 // ---------------------------------------------------------------------------
@@ -93,19 +99,105 @@ void ApplyTopmost() {
                  0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
+// WS_EX_LAYERED é necessário quando há transparência do fundo (UpdateLayeredWindow,
+// por pixel) ou quando "Esconder ao passar o mouse" está ligado (SetLayeredWindowAttributes,
+// opacidade da janela inteira). Trocar entre os dois modos exige remover e
+// recolocar o bit: depois de um UpdateLayeredWindow o SLWA não funciona sem isso.
+static void ApplyLayeredStyle() {
+    if (!gMain) return;
+    bool wantLayered = (gBgTrans > 0) || gHideOnHover;
+    bool perPixel    = (gBgTrans > 0);
+    static bool sWasPerPixel = false;
+    LONG_PTR ex = GetWindowLongPtr(gMain, GWL_EXSTYLE);
+    bool has = (ex & WS_EX_LAYERED) != 0;
+    if (wantLayered != has || (wantLayered && perPixel != sWasPerPixel)) {
+        SetWindowLongPtr(gMain, GWL_EXSTYLE, ex & ~WS_EX_LAYERED);
+        if (wantLayered)
+            SetWindowLongPtr(gMain, GWL_EXSTYLE, (ex & ~WS_EX_LAYERED) | WS_EX_LAYERED);
+        SetWindowPos(gMain, nullptr, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                     SWP_FRAMECHANGED);
+    }
+    sWasPerPixel = perPixel;
+}
+
+// Aplica a opacidade animada (gWinAlpha) no caminho certo: por pixel no modo
+// transparência do fundo (o RenderLayered usa gWinAlpha) ou SLWA na janela normal.
+static void ApplyWindowOpacity() {
+    if (!gMain) return;
+    if (gBgTrans > 0) {
+        RenderLayered();
+        return;
+    }
+    if (GetWindowLongPtr(gMain, GWL_EXSTYLE) & WS_EX_LAYERED)
+        SetLayeredWindowAttributes(gMain, 0, (BYTE)std::clamp(gWinAlpha, 0, 255),
+                                   LWA_ALPHA);
+}
+
+static void SetFadeTarget(int target) {
+    if (target == gFadeTo) return;
+    gFadeFrom  = gWinAlpha;
+    gFadeTo    = target;
+    gFadeStart = GetTickCount();
+}
+
+// Chamado no tick (10 ms): detecta o cursor sobre a janela e avança o fade.
+static void UpdateHoverFade() {
+    if (gMain && gHideOnHover) {
+        POINT pt;
+        GetCursorPos(&pt);
+        RECT wr;
+        GetWindowRect(gMain, &wr);
+        bool inside = PtInRect(&wr, pt) != FALSE;
+        if (inside != gHoverInside) {
+            gHoverInside = inside;
+            SetFadeTarget(inside ? 0 : 255);
+        }
+    }
+    if (gWinAlpha != gFadeTo) {
+        DWORD elapsed = GetTickCount() - gFadeStart;
+        float t = std::min(1.0f, elapsed / (float)FADE_MS);
+        float s = t * t * (3.0f - 2.0f * t);          // ease-in-out
+        int a = (int)std::lround(gFadeFrom + (gFadeTo - gFadeFrom) * s);
+        if (t >= 1.0f) a = gFadeTo;
+        if (a != gWinAlpha) {
+            gWinAlpha = a;
+            ApplyWindowOpacity();
+        }
+    }
+}
+
+// Liga/desliga "Esconder ao passar o mouse".
+void SetHideOnHover(bool on) {
+    gHideOnHover = on;
+    if (!gMain) return;
+    ApplyLayeredStyle();
+    if (!on) {
+        gHoverInside = false;
+        SetFadeTarget(255);
+    } else {
+        POINT pt;
+        GetCursorPos(&pt);
+        RECT wr;
+        GetWindowRect(gMain, &wr);
+        gHoverInside = PtInRect(&wr, pt) != FALSE;
+        SetFadeTarget(gHoverInside ? 0 : 255);
+    }
+    ApplyWindowOpacity();
+}
+
 // Define a transparência do fundo (0..100) e ajusta o modo camada.
 void SetBgTrans(int t) {
     t = std::clamp(t, 0, 100);
-    bool wasLayered = (gBgTrans > 0);
+    bool wasPerPixel = (gBgTrans > 0);
     gBgTrans = t;
-    bool layered = (t > 0);
-    if (layered != wasLayered) {
-        LONG_PTR ex = GetWindowLongPtr(gMain, GWL_EXSTYLE);
-        ex = layered ? (ex | WS_EX_LAYERED) : (ex & ~WS_EX_LAYERED);
-        SetWindowLongPtr(gMain, GWL_EXSTYLE, ex);
+    bool perPixel = (t > 0);
+    if (perPixel != wasPerPixel) {
         ApplyFrameStyle(FrameEffective());
         SyncOptions();
     }
+    ApplyLayeredStyle();
+    ApplyWindowOpacity();
     RequestRepaint();
 }
 
@@ -198,6 +290,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
     case WM_TIMER:
         if (wParam == IDT_AUDIO) {
+            UpdateHoverFade();
             float pl, pr;
             gAudio.Poll(pl, pr);
             // Ataque instantâneo, decaimento suave.

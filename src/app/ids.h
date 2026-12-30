@@ -32,6 +32,7 @@ enum {
     IDC_CHK_VERT,
     IDC_CHK_PEAK,
     IDC_CHK_TOPMOST,
+    IDC_CHK_HIDEHOVER,
     IDC_CHK_STARTUP,
     IDC_RAD_SIMPLE,
     IDC_RAD_SCHEME,
@@ -50,4 +51,4 @@ enum {
 // ---------------------------------------------------------------------------
 inline const wchar_t* const MAIN_CLASS = L"VULedMeter";
 inline const wchar_t* const OPT_CLASS  = L"VUOptions";
-inline constexpr int OPT_CW = 470, OPT_CH = 292;
+inline constexpr int OPT_CW = 470, OPT_CH = 318;

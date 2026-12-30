@@ -16,7 +16,9 @@ extern bool     gShowPeak;        // LED do pico (hold) visível
 extern int      gScheme;          // 0 = simples, 1 = verde/amarelo/vermelho
 extern int      gBgTrans;         // 0..100 = % de transparência do fundo
 extern bool     gTopmost;         // janela sempre visível
+extern bool     gHideOnHover;     // esconder ao passar o mouse (fade)
 extern bool     gStartup;         // iniciar com o Windows
+extern int      gWinAlpha;        // 0..255 opacidade animada da janela
 
 // Janelas.
 extern HWND gMain, gOpts;

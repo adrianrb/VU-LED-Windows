@@ -60,6 +60,8 @@ void LoadIni() {
     // "Sempre visível" ligado por padrão; "Iniciar com o Windows" desligado.
     gTopmost = (GetPrivateProfileIntW(L"VU", L"Topmost", 1,
                                       gIniPath.c_str()) != 0);
+    gHideOnHover = (GetPrivateProfileIntW(L"VU", L"HideOnHover", 0,
+                                          gIniPath.c_str()) != 0);
     gStartup = (GetPrivateProfileIntW(L"VU", L"Startup", 0,
                                       gIniPath.c_str()) != 0);
     int sc = GetPrivateProfileIntW(L"VU", L"Scale", 100, gIniPath.c_str());
@@ -89,6 +91,7 @@ void SaveIni() {
     wr(L"Scale", CurrentScalePct());
     wr(L"Trans", gBgTrans);
     wr(L"Topmost", gTopmost ? 1 : 0);
+    wr(L"HideOnHover", gHideOnHover ? 1 : 0);
     wr(L"Startup", gStartup ? 1 : 0);
 }
 

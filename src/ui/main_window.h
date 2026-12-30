@@ -9,6 +9,7 @@ bool RegisterMainWindowClass(HINSTANCE hInst, HICON big, HICON small);
 bool FrameEffective();
 
 void ApplyTopmost();             // "Sempre visível"
+void SetHideOnHover(bool on);    // esconder (fade) ao passar o mouse
 void SetBgTrans(int t);          // 0..100 (ajusta o modo camada)
 void ToggleTitle(HWND h);        // mostra/oculta a barra de título
 void ToggleLayout();             // horizontal <-> vertical

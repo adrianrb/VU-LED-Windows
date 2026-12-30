@@ -9,11 +9,15 @@
 </p>
 
 <p align="center">
+  <strong>Português</strong> · <a href="docs/en_us.md">English</a>
+</p>
+
+<p align="center">
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white">
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white">
   <img alt="Win32" src="https://img.shields.io/badge/API-Win32%20%2B%20GDI%20%2B%20WASAPI-4B5563">
   <img alt="Sem dependências" src="https://img.shields.io/badge/depend%C3%AAncias-nenhuma-2EA043">
-  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.7.0-blue">
+  <img alt="Versão" src="https://img.shields.io/badge/vers%C3%A3o-1.8.0-blue">
   <a href="https://github.com/adrianrb/VU-LED-Windows/releases/latest"><img alt="Última release" src="https://img.shields.io/github/v/release/adrianrb/VU-LED-Windows?label=release&color=2EA043"></a>
 </p>
 
@@ -21,8 +25,8 @@
 
 Um VU meter compacto e nativo para Windows: barras de LEDs para os canais
 esquerdo e direito, captura do áudio que está tocando no dispositivo de saída
-padrão, pico com _hold_, transparência do fundo, modo vertical e ícone na
-bandeja. É um único `.exe` portátil, escrito em C++ puro (Win32/GDI/WASAPI),
+padrão, pico com _hold_, transparência do fundo, modo vertical, esconder ao
+passar o mouse e ícone na bandeja. É um único `.exe` portátil, escrito em C++ puro (Win32/GDI/WASAPI),
 sem instalador e sem bibliotecas externas.
 
 > **Importante:** o WASAPI loopback só entrega dados quando há áudio sendo
@@ -62,6 +66,8 @@ sem instalador e sem bibliotecas externas.
   (verde → amarelo → vermelho).
 - **Transparência do fundo** de 0% a 100%, ajustável em tempo real. LEDs, texto
   e pico permanecem opacos.
+- **Esconder ao passar o mouse**: com o cursor sobre a janela, ela esvanece até
+  ficar invisível e reaparece ao sair (transição suave de 200 ms).
 - **Sempre visível** (topmost) e **Iniciar com o Windows** (opcional).
 - **Barra de tarefas acompanha a barra de título**: com moldura o app aparece
   normalmente; sem moldura (ou com transparência) ele some da barra de tarefas.
@@ -127,6 +133,7 @@ Acesse por **clique direito → Opções...**.
 | **Alternar para Vertical/Horizontal** | Inverte o layout e troca largura ↔ altura para preservar a área do medidor. |
 | **Exibir pico** | Liga/desliga o LED de pico com hold. |
 | **Sempre visível** | Mantém a janela acima das demais (ligado por padrão). |
+| **Esconder ao passar o mouse** | Quando o cursor está sobre a janela, ela esvanece até ficar invisível e reaparece ao sair (transição de 200 ms). |
 | **Iniciar com o Windows** | Cria/remove o valor `VULedMeter` em `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. |
 | **Esquema de cores** | `Simples` usa uma cor única; `Verde/Amarelo/Vermelho` colore por posição (amarelo a partir de 70%, vermelho a partir de 85%). |
 | **Escolher cor do LED...** | Abre o seletor de cores do Windows (disponível no esquema simples). |
@@ -162,6 +169,7 @@ Peak=1
 Scheme=0
 Trans=0
 Topmost=1
+HideOnHover=0
 Startup=0
 Scale=100
 ```
@@ -177,6 +185,7 @@ Scale=100
 | `Scheme` | `0` / `1` | `0` = cor simples; `1` = faixas verde/amarelo/vermelho. |
 | `Trans` | `0`..`100` | Transparência do fundo, em %. |
 | `Topmost` | `0` / `1` | Sempre visível. |
+| `HideOnHover` | `0` / `1` | Esconder ao passar o mouse (fade de 200 ms). |
 | `Startup` | `0` / `1` | Iniciar com o Windows. |
 | `Scale` | `25`..`400` | Escala escolhida no menu Tamanho. |
 
@@ -268,6 +277,8 @@ Também fazem parte do repositório:
 - `output/VULed.ini` — preferências persistidas (gerado em tempo de execução).
 - `version.txt` — fonte da verdade da versão.
 - `AGENTS.md` — convenções e detalhes de manutenção do código.
+- `docs/en_us.md` e `docs/pt_br.md` — documentação completa em inglês e português.
+- `docs/screenshots/` — capturas de tela usadas na documentação.
 
 ## Detalhes técnicos
 
@@ -291,6 +302,12 @@ Também fazem parte do repositório:
 - **Transparência:** DIB de 32 bits + `GdiFlush()` + `UpdateLayeredWindow` com
   alpha por pixel. O fundo recebe o alpha solicitado (mínimo 1, para a janela
   continuar clicável/arrastável); LEDs e texto ficam opacos.
+- **Esconder ao passar o mouse:** com a transparência do fundo desligada, a
+  janela usa `WS_EX_LAYERED` + `SetLayeredWindowAttributes` para esvair a janela
+  inteira mantendo a moldura normal. Com transparência ligada, o `RenderLayered`
+  multiplica os alphas pela opacidade animada e pré-multiplica o RGB. O fade de
+  200 ms roda no timer de 10 ms com ease-in-out; alpha mínimo 1 evita a janela
+  virar click-through e ficar piscando sob o cursor.
 - **Barra de tarefas:** o estilo estendido acompanha a moldura efetiva —
   `WS_EX_APPWINDOW` com barra de título e `WS_EX_TOOLWINDOW` sem ela. A troca é
   aplicada com `SWP_FRAMECHANGED` e `ITaskbarList::AddTab/DeleteTab`, o que
@@ -330,9 +347,13 @@ da barra de tarefas; não há como forçar isso por código.
 Desmarque a opção na janela Opções ou apague o valor `VULedMeter` em
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` pelo Editor do Registro.
 
+**A janela some quando passo o mouse por cima.**
+É a opção **Esconder ao passar o mouse**. Desmarque-a na janela Opções (ou
+coloque `HideOnHover=0` no `VULed.ini`).
+
 ## Versionamento
 
-A versão atual é **1.7.0**. O projeto usa versionamento semântico simples:
+A versão atual é **1.8.0**. O projeto usa versionamento semântico simples:
 
 - `Z` (patch): correções e alterações que mudam o binário.
 - `Y` (minor): novos comportamentos, como itens de menu ou recursos.

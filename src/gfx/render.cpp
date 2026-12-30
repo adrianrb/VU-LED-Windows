@@ -190,13 +190,28 @@ void RenderLayered() {
     GdiFlush();
 
     // Alpha mínimo 1: pixel com alpha 0 vira "click-through" e a janela não
-    // poderia mais ser arrastada pelo fundo.
-    BYTE aBg = (BYTE)std::clamp(255 * (100 - gBgTrans) / 100, 1, 255);
+    // poderia mais ser arrastada pelo fundo (ou, no hover-hide, sairia do
+    // estado "cursor dentro" e ficaria piscando).
+    int wa = std::clamp(gWinAlpha, 0, 255);
+    BYTE aBgBase = (BYTE)std::clamp(255 * (100 - gBgTrans) / 100, 1, 255);
+    BYTE aBg = (BYTE)std::clamp((int)aBgBase * wa / 255, 1, 255);
+    int aContent = std::max(1, wa);
     DWORD* p = (DWORD*)gDibBits;
     int n = W * H;
     for (int i = 0; i < n; ++i) {
-        if ((p[i] & 0x00FFFFFFu) == 0) p[i] = (DWORD)aBg << 24;  // fundo (preto)
-        else                           p[i] |= 0xFF000000u;       // conteúdo
+        DWORD px = p[i];
+        if ((px & 0x00FFFFFFu) == 0) {
+            p[i] = (DWORD)aBg << 24;                     // fundo (preto)
+        } else if (wa >= 255) {
+            p[i] = px | 0xFF000000u;                     // conteúdo opaco
+        } else {
+            // Fade: ULW espera RGB pré-multiplicado pelo alpha.
+            int r = (int)((px >> 16) & 0xFF) * aContent / 255;
+            int g = (int)((px >> 8)  & 0xFF) * aContent / 255;
+            int b = (int)(px & 0xFF) * aContent / 255;
+            p[i] = ((DWORD)aContent << 24) | ((DWORD)r << 16) |
+                   ((DWORD)g << 8) | (DWORD)b;
+        }
     }
 
     HDC screen = GetDC(nullptr);

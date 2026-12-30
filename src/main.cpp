@@ -82,10 +82,12 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow) {
     RegisterMainWindowClass(hInst, hIconBig, hIconSm);
     RegisterOptionsClass(hInst, hIconBig, hIconSm);
 
-    // Transparência > 0 ⇒ janela em camadas (sem moldura do sistema).
-    bool layered = (gBgTrans > 0);
-    DWORD style   = (layered || !gTitleBar) ? WS_POPUP : WS_OVERLAPPEDWINDOW;
-    DWORD exStyle = layered ? WS_EX_LAYERED : 0;
+    // Transparência > 0 ⇒ janela em camadas por pixel (sem moldura do sistema).
+    // "Esconder ao passar o mouse" também usa camada, mas com SLWA (mantém a moldura).
+    bool perPixel  = (gBgTrans > 0);
+    bool layered   = perPixel || gHideOnHover;
+    DWORD style    = (perPixel || !gTitleBar) ? WS_POPUP : WS_OVERLAPPEDWINDOW;
+    DWORD exStyle  = layered ? WS_EX_LAYERED : 0;
     // A barra de tarefas segue a moldura efetiva: com transparência ativa a
     // janela também fica sem barra de título e sai da barra de tarefas.
     exStyle |= FrameEffective() ? WS_EX_APPWINDOW : WS_EX_TOOLWINDOW;
@@ -100,8 +102,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow) {
                             x, y, w, h, nullptr, nullptr, hInst, nullptr);
     if (!gMain) { CoUninitialize(); return 1; }
     ApplyTopmost();                      // "Sempre visível" (padrão: ligado)
+    SetBgTrans(gBgTrans);                // inicializa o modo camada e a opacidade
     ShowWindow(gMain, nCmdShow);
-    if (layered) RenderLayered();
     UpdateWindow(gMain);
 
     // W/H no ini já reflete a escala escolhida (ApplyScale redimensiona e o

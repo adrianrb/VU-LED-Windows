@@ -57,6 +57,7 @@ void SyncOptions() {
     CheckDlgButton(gOpts, IDC_CHK_VERT,  gLayout == 1 ? BST_CHECKED : BST_UNCHECKED);
     CheckDlgButton(gOpts, IDC_CHK_PEAK,  gShowPeak ? BST_CHECKED : BST_UNCHECKED);
     CheckDlgButton(gOpts, IDC_CHK_TOPMOST, gTopmost ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(gOpts, IDC_CHK_HIDEHOVER, gHideOnHover ? BST_CHECKED : BST_UNCHECKED);
     CheckDlgButton(gOpts, IDC_CHK_STARTUP, gStartup ? BST_CHECKED : BST_UNCHECKED);
     CheckRadioButton(gOpts, IDC_RAD_SIMPLE, IDC_RAD_SCHEME,
                      (gScheme == 0) ? IDC_RAD_SIMPLE : IDC_RAD_SCHEME);
@@ -90,23 +91,25 @@ static void CreateOptionsControls(HWND h) {
        12, 66, 320, 18, IDC_CHK_PEAK);
     mk(L"BUTTON", L"Sempre visível", BS_AUTOCHECKBOX,
        12, 92, 320, 18, IDC_CHK_TOPMOST);
+    mk(L"BUTTON", L"Esconder ao passar o mouse", BS_AUTOCHECKBOX,
+       12, 118, 320, 18, IDC_CHK_HIDEHOVER);
     mk(L"BUTTON", L"Iniciar com o Windows", BS_AUTOCHECKBOX,
-       12, 118, 320, 18, IDC_CHK_STARTUP);
+       12, 144, 320, 18, IDC_CHK_STARTUP);
     mk(L"STATIC", L"Esquema de cores:", SS_LEFT,
-       12, 148, 180, 16, 0);
+       12, 174, 180, 16, 0);
     mk(L"BUTTON", L"Simples (atual)", BS_AUTORADIOBUTTON | WS_GROUP,
-       24, 166, 300, 18, IDC_RAD_SIMPLE);
+       24, 192, 300, 18, IDC_RAD_SIMPLE);
     mk(L"BUTTON", L"Verde (0) | Amarelo (70%) | Vermelho (85%)",
        BS_AUTORADIOBUTTON,
-       24, 186, 310, 18, IDC_RAD_SCHEME);
+       24, 212, 310, 18, IDC_RAD_SCHEME);
     mk(L"BUTTON", L"Escolher cor do LED...", BS_PUSHBUTTON,
-       12, 216, 170, 26, IDC_BTN_COLOR);
+       12, 242, 170, 26, IDC_BTN_COLOR);
     mk(L"STATIC", L"", WS_BORDER | SS_NOTIFY,
-       192, 216, 56, 26, IDC_SWATCH);
+       192, 242, 56, 26, IDC_SWATCH);
     mk(L"BUTTON", L"Salvar", BS_PUSHBUTTON,
-       12, 254, 90, 26, IDC_BTN_SAVE);
+       12, 280, 90, 26, IDC_BTN_SAVE);
     mk(L"BUTTON", L"Fechar", BS_PUSHBUTTON,
-       112, 254, 90, 26, IDC_BTN_CLOSE);
+       112, 280, 90, 26, IDC_BTN_CLOSE);
 
     // Transparência do fundo: slider vertical 0..100 (incremento 1).
     // O valor é invertido (0% embaixo), então as dicas acompanham o eixo.
@@ -122,7 +125,7 @@ static void CreateOptionsControls(HWND h) {
     SendMessageW(sl, TBM_SETTICFREQ, 10, 0);
     SendMessageW(sl, TBM_SETPOS, TRUE, TransToSlider(gBgTrans));
     mk(L"STATIC", L"0%", SS_LEFT, 398, 216, 56, 16, 0);
-    mk(L"STATIC", L"Atual: 0%", SS_CENTER, 344, 242, 118, 18, IDC_LBL_TRANS);
+    mk(L"STATIC", L"Atual: 0%", SS_CENTER, 344, 268, 118, 18, IDC_LBL_TRANS);
     SyncOptions();
 }
 
@@ -203,6 +206,9 @@ static LRESULT CALLBACK OptionsProc(HWND h, UINT msg, WPARAM wParam, LPARAM lPar
             case IDC_CHK_TOPMOST:
                 gTopmost = (IsDlgButtonChecked(h, IDC_CHK_TOPMOST) == BST_CHECKED);
                 ApplyTopmost();
+                break;
+            case IDC_CHK_HIDEHOVER:
+                SetHideOnHover(IsDlgButtonChecked(h, IDC_CHK_HIDEHOVER) == BST_CHECKED);
                 break;
             case IDC_CHK_STARTUP:
                 gStartup = (IsDlgButtonChecked(h, IDC_CHK_STARTUP) == BST_CHECKED);

@@ -3,6 +3,15 @@
 Projeto Windows: VU de LEDs mono (L+R) que lê a **saída padrão** via WASAPI
 loopback. C++ puro (Win32 + GDI), zero dependências externas.
 
+## Documentação
+
+- `README.md`, `docs/pt_br.md` e `docs/en_us.md` descrevem o mesmo
+  comportamento; atualize os três quando houver mudança visível.
+- `docs/release-v<versão>-pt_br.md` e `docs/release-v<versão>-en_us.md` são as
+  notas de release (o corpo da release no GitHub combina as duas).
+- Assets de release: `VULed.exe` (o binário de `output/`) e
+  `VULed.exe.sha256`.
+
 ## Código
 
 Fontes organizados por responsabilidade (cada tela/menu em seu arquivo). Os
@@ -220,6 +229,15 @@ verificação é compilar e rodar o `.exe` no Windows.
   `SetWindowPos(HWND_TOPMOST/HWND_NOTOPMOST)` e é reaplicado no start (depois do
   `CreateWindow`). A janela Opções **não** é topmost — ela abre abaixo do VU,
   então não fica escondida atrás dele.
+- **Esconder ao passar o mouse** (`gHideOnHover`, chave `HideOnHover`,
+  padrão **0**): checkbox abaixo de "Sempre visível". O timer de 10 ms checa o
+  cursor contra o retângulo da janela; ao entrar, `gWinAlpha` anima 255→0 em
+  200 ms (e 0→255 ao sair, `ease-in-out`). Com `Trans = 0` a janela usa
+  `WS_EX_LAYERED` + `SetLayeredWindowAttributes` (mantém moldura normal); com
+  `Trans > 0` o `RenderLayered` multiplica os alphas por `gWinAlpha` e
+  pré-multiplica o RGB. Alpha mínimo 1 nos dois caminhos evita virar
+  click-through e piscar no hover. Alternar ULW ↔ SLWA exige remover e
+  recolocar `WS_EX_LAYERED` (`ApplyLayeredStyle`).
 - **Iniciar com o Windows** (`gStartup`, chave `Startup`, padrão **0**): grava
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, valor `VULedMeter`, com
   o caminho do `.exe` entre aspas (pode ter espaços). O ini é a fonte da verdade
@@ -236,7 +254,8 @@ verificação é compilar e rodar o `.exe` no Windows.
   `output/VULed.ini`, chaves em `[VU]`):
   tudo que a janela Opções expõe + o menu Tamanho — `X,Y,W,H`, `Color`
   (COLORREF decimal), `Style` (`H`/`V`), `Title` (0/1), `Peak` (0/1),
-  `Scheme` (0/1), `Trans` (0..100), `Topmost` (0/1), `Startup` (0/1) e
+  `Scheme` (0/1), `Trans` (0..100), `Topmost` (0/1), `HideOnHover` (0/1),
+  `Startup` (0/1) e
   `Scale` (25..400). Além do botão `Salvar`,
   o estado é gravado **automaticamente** em `WM_DESTROY` (sair), em
   `ToggleTitle`, ao soltar o slider de transparência (`TB_ENDTRACK`) e ao
